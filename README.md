@@ -7,8 +7,8 @@ app/            expo-router routes
 components/     sheets, map, shared UI
 constants/      theme + config.ts (the single source of truth for API_URL)
 utils/          notifications
-backend/        Express API + Postgres, deployed to Render
-render.yaml     Render blueprint (web service + Postgres)
+backend/        Express API + Postgres code, deployed to Render
+eas.json        EAS build profiles (preview = installable APK)
 ```
 
 ---
@@ -30,7 +30,7 @@ First run, once:
 ```bash
 cd backend
 copy .env.example .env                  # offline: localhost Postgres
-copy .env.production.example .env.production   # online: Render's internal DB URL
+copy .env.production.example .env.production   # online: Supabase URL
 cd ..
 ```
 
@@ -45,8 +45,8 @@ it:
 - `.env.production` — what `expo export` uses locally
 - the `env` block on the profile in `eas.json` — what EAS cloud builds use
 
-Both must name the same service, and that name must match `services[0].name` in
-`render.yaml`.
+Both must name the same service, and that name must match the Render service
+(`ground-token-node`).
 
 ---
 
@@ -103,62 +103,78 @@ pg_dump -h localhost -U postgres -d postgres_ground_token --data-only --inserts 
 
 ## Deploying to Render
 
-1. Push to `main` (see branching below).
-2. Render dashboard → **New → Blueprint** → pick this repo. `render.yaml`
-   creates the Postgres and the web service together and wires the connection
-   details across automatically.
-3. Set `PAYCHANGU_SECRET_KEY` and `WEBHOOK_SECRET` on the service (they are
-   `sync: false`, so Render will not invent them).
-4. Confirm the generated hostname matches `EXPO_PUBLIC_API_URL` in `eas.json`
-   and `.env.production`, and update both if it differs.
-5. Seed the database from the service's **Shell** tab:
+The API runs on Render; the database lives on **Supabase**. Both were set up
+through their dashboards — there is no blueprint file to apply.
+
+1. Push to `main` (see branching below). Render watches the branch and deploys.
+2. Render service `ground-token-node`, root directory `backend`:
+   - build `npm install --include=dev && npm run build`
+   - start `npm start`
+   - health check `/ping`
+3. Environment variables on the service:
+
+   | Key | Value |
+   | --- | --- |
+   | `SERVER_MODE` | `online` |
+   | `NODE_ENV` | `production` |
+   | `DATABASE_URL` | Supabase → Connect → **Session pooler** string, with `?uselibpqcompat=true&sslmode=require` |
+   | `DB_SSL` | `true` |
+   | `JWT_SECRET` | 48 random bytes, hex (`node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`) |
+   | `PAYCHANGU_SECRET_KEY`, `PAYCHANGU_BASE_URL` | PayChangu credentials |
+   | `WEBHOOK_SECRET` | webhook signing secret |
+
+   Use the session pooler (port 5432), not the direct
+   `db.<ref>.supabase.co` host: direct is IPv6-only and Render has no outbound
+   IPv6. `uselibpqcompat=true` is needed because the pooler's certificate is
+   self-signed and pg would otherwise reject it.
+4. Confirm the hostname matches `EXPO_PUBLIC_API_URL` in `eas.json` and
+   `.env.production`, and update both if it differs.
+5. Seed the database. Supabase is reachable from anywhere, so this runs from
+   your machine with `DATABASE_URL` set:
 
    ```bash
-   npm run db:reset
+   cd backend
+   DATABASE_URL="postgresql://..." npm run db:reset
    ```
 
-   The schema and the scrubbed seed both live in the repo, so this is the same
-   command you ran locally. Pre-deploy hooks need a paid plan, and the internal
-   database URL is only reachable from inside Render's network — hence the Shell
-   tab rather than your machine.
-
+   `db:reset` drops and recreates the tables, then loads `seed-data.sql` — and
+   also bcrypt-hashes the seed passwords. Don't run it against a database that
+   holds real data.
 6. Check it — this hits every endpoint plus a real login, and names whatever
    broke:
 
    ```bash
-   npm run deploy:verify -- https://<service>.onrender.com
+   npm run deploy:verify -- https://ground-token-node.onrender.com
    ```
 
    The first run after the free instance sleeps will be slow while it wakes.
 
 ### Filling `.env.production` without hand-editing it
 
-One URL replaces five hand-typed variables, which is where mistakes creep in:
+`backend/.env.production` (git-ignored) is the reference copy for
+`npm run dev:online`. Either paste the Supabase URL in as `DATABASE_URL`, or let
+the script split it into `DB_*` values:
 
 ```bash
 npm run db:configure-online -- "postgresql://user:pass@host:5432/db"
 ```
 
-It splits the URL, forces `DB_SSL=true`, keeps any PayChangu keys already in the
-file, never prints the password, and warns on the two traps that produce
-confusing failures much later — a bare `dpg-…` id with no domain, and an
-*external* host instead of the internal one.
-
-Run it on your machine to get a correct reference copy of
-`backend/.env.production` (git-ignored). It cannot make `npm run dev:online`
-reach the Render database: the internal host only resolves inside Render.
+It forces `DB_SSL=true`, keeps any PayChangu keys already in the file, and never
+prints the password.
 
 Both `server.ts` and the migration script read `DATABASE_URL` first and fall
 back to the individual `DB_*` variables, so a platform that hands you one
-connection string — Render, Heroku, Railway — works without editing anything.
-They deliberately agree, because if the app and the migration script resolved
-different hosts you would get a live service attached to an empty database.
+connection string — Supabase, Render, Heroku, Railway — works without editing
+anything. They deliberately agree, because if the app and the migration script
+resolved different hosts you would get a live service attached to an empty
+database.
 
-### Two things about the free plan
+### Two things about the free plans
 
-- **The database expires 30 days after creation**, then deletes its data after a
-  14-day grace period. Render emails you before it happens. Because
-  `schema.sql` and `seed-data.sql` are committed, recovering is one
+- **Supabase pauses free projects after about a week without activity**; the
+  data is kept and the project resumes when you use it. If the API starts
+  failing after a quiet week, open the Supabase dashboard and restore it.
+  `schema.sql` and `seed-data.sql` are committed, so a rebuild is one
   `npm run db:reset` — but the uploaded images are gone.
 - **The web service sleeps after ~15 minutes idle** and takes roughly a minute
   to wake. The token screen polls every 5s (`app/(visitor-tabs)/myTokensScreen.tsx`),
@@ -170,7 +186,7 @@ different hosts you would get a live service attached to an empty database.
 Activity images are written to `./uploads` on the service's own disk, which
 Render discards on every redeploy. Re-upload after deploying. To make them
 persist, move the service off the free plan, attach a disk, and point
-`UPLOAD_DIR` at it — the blueprint comments show the exact block.
+`UPLOAD_DIR` at it. The database move to Supabase does not affect this.
 
 ---
 
@@ -268,9 +284,10 @@ Left deliberately out of this pass. The first one is the one that matters:
 - **Play sessions last 5 minutes** (`SESSION_DURATION_MS`, overridable by env
   var). It was hardcoded to 60s, which kicked children off a session mid-play.
   Set `SESSION_DURATION_MS=60000` for a fast demo.
-- **The Render database expires 2026-11-01**, after which there is a 14-day
-  grace period and then the data is deleted. `npm run db:reset` restores the
-  scrubbed schema, but uploaded images are gone for good.
+- **Supabase pauses free projects after about a week without activity.** The
+  data is kept — open the dashboard to resume it — but requests fail until you
+  do. `npm run db:reset` rebuilds from the scrubbed seed if a project is ever
+  lost; uploaded images are gone for good either way.
 
 ## About the seed data
 

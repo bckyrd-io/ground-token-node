@@ -29,7 +29,7 @@ const root = base.replace(/\/+$/, '');
 let failed = 0;
 let warned = 0;
 
-async function run(method, path, note, body) {
+async function run(method, path, note, body, expectStatus) {
     const started = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -43,7 +43,7 @@ async function run(method, path, note, body) {
         const ms = Date.now() - started;
         const text = await res.text();
 
-        if (res.ok) {
+        if (expectStatus ? res.status === expectStatus : res.ok) {
             console.log(`  ok    ${String(res.status).padEnd(4)} ${method.padEnd(4)} ${path.padEnd(26)} ${ms}ms  ${note}`);
             return text;
         }
@@ -78,8 +78,8 @@ if (health) {
 }
 
 await run('GET', '/api/activities', 'public activity list');
-await run('GET', '/api/admin/activities', 'admin activity list');
-await run('GET', '/api/staff', 'staff list');
+await run('GET', '/api/admin/activities', 'admin list needs auth', undefined, 401);
+await run('GET', '/api/staff', 'staff list needs auth', undefined, 401);
 await run('GET', '/api/locations', 'map locations');
 await run('GET', '/api/feedback/options', 'feedback options');
 
@@ -111,8 +111,8 @@ if (list) {
         if (Array.isArray(rows) && rows.length === 0) {
             warned += 1;
             console.log('\n  WARN  /api/activities is empty.');
-            console.log('        Schema is live but the seed has not been applied. Run, in the');
-            console.log("        Render service's Shell tab:  npm run db:reset");
+            console.log('        Schema is live but the seed has not been applied. Run, with');
+            console.log('        DATABASE_URL set:  npm run db:reset');
         }
     } catch {
         // shape unknown; not worth failing over
@@ -123,8 +123,9 @@ console.log('');
 if (failed > 0) {
     console.log(`${failed} check(s) FAILED.`);
     console.log('\nMost common causes, in order:');
+    console.log('  * DATABASE_URL unset/reachable  -> Supabase session-pooler URL with');
+    console.log('                                     uselibpqcompat=true&sslmode=require');
     console.log('  * DB_SSL is not "true"          -> managed Postgres refuses plaintext');
-    console.log('  * DB_HOST is missing the domain -> a bare dpg-... id cannot resolve');
     console.log('  * build failed                  -> check the Render build log; "start" runs node server.js');
     console.log('  * still cold-starting           -> free instances sleep; wait a minute and re-run');
 } else if (warned > 0) {

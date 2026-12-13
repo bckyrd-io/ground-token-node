@@ -2,8 +2,9 @@
  * Backend Server - Ground Token Application
  *
  * Environment Variables:
+ * - DATABASE_URL: full postgres:// URL; wins over the DB_* values below
  * - DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME: Database config
- * - DB_SSL: 'true' to require TLS (Render Postgres requires it)
+ * - DB_SSL: 'true' to require TLS (managed Postgres requires it)
  * - DB_CONNECT_ATTEMPTS: how hard to retry the initial connection (default 10)
  * - UPLOAD_DIR: where uploaded images are written (default ./uploads)
  * - PORT: Server port (default: 5000)
@@ -270,9 +271,9 @@ const upload = multer({
 // ──────────────────────────────────────────────
 let pool: pg.Pool;
 
-// Render's Postgres rejects plaintext connections, so TLS is mandatory there
-// and pointless on a local socket. Gate it instead of hardcoding it — the local
-// dev Postgres has no certificate to negotiate.
+// Managed Postgres (Supabase here) rejects plaintext connections, so TLS is
+// mandatory in online mode and pointless on a local socket. Gate it instead of
+// hardcoding it — the local dev Postgres has no certificate to negotiate.
 const DB_SSL = process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined;
 
 // Render's free tier spins a cold instance up from scratch, and Postgres is
@@ -362,7 +363,7 @@ async function query(sql: string, params?: any[]) {
 // ──────────────────────────────────────────────
 // This runs at every boot, idempotently. That is deliberate: `schema.sql` is a
 // pg_dump and `db:migrate` refuses to run over an existing database, so the only
-// safe way to add columns to a live Render database without destroying it is to
+// safe way to add columns to a live database without destroying it is to
 // upgrade in place here.
 let defaultProviderId: number | null = null;
 

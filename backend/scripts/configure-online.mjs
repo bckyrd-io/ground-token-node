@@ -1,18 +1,17 @@
 /**
- * Fills backend/.env.production from a Render Postgres connection string, so
- * you can paste one URL instead of hand-splitting it into five variables
- * (and getting the host suffix wrong, which is exactly what happened to the
- * previous attempt: a bare `dpg-...` id that can never resolve).
+ * Fills backend/.env.production from one Postgres connection string, so you can
+ * paste a URL instead of hand-splitting it into five variables.
  *
  *   node scripts/configure-online.mjs "postgresql://user:pass@host:5432/db"
  *   node scripts/configure-online.mjs --from-env DATABASE_URL
  *
- * Use the INTERNAL Database URL from the Render dashboard. The internal one
- * resolves on Render's private network only; the external one is reachable from
- * anywhere but burns bandwidth on every request.
+ * The URL is written through as DATABASE_URL, unchanged, because server.ts and
+ * scripts/migrate.mjs both prefer it — and because query parameters such as
+ * `uselibpqcompat=true&sslmode=require` have to survive: without them pg 8
+ * refuses Supabase's self-signed pooler certificate.
  *
- * Existing PayChangu keys in the file are preserved. The password is never
- * echoed.
+ * Existing PayChangu keys, WEBHOOK_SECRET and JWT_SECRET in the file are
+ * preserved. The password is never echoed.
  */
 
 import fs from 'fs';
@@ -41,110 +40,98 @@ function readArg() {
     return url;
 }
 
-/** Splits a postgres:// URL into the pieces the pg Pool wants. */
-function parse(url) {
-    const parsed = new URL(url);
+const url = readArg();
+
+/** Validates the URL without rewriting it. */
+function inspect(value) {
+    let parsed;
+    try {
+        parsed = new URL(value);
+    } catch {
+        throw new Error('that is not a valid URL — copy the whole connection string, including any ?options');
+    }
 
     const scheme = parsed.protocol.replace(':', '');
     if (scheme !== 'postgres' && scheme !== 'postgresql') {
         throw new Error(`expected a postgres:// URL, got "${scheme}://"`);
     }
-
-    const database = parsed.pathname.replace(/^\//, '');
-    if (!database) throw new Error('no database name in the URL path');
-
-    const password = decodeURIComponent(parsed.password);
-    if (!password) throw new Error('no password in the URL');
+    if (!parsed.pathname.replace(/^\//, '')) throw new Error('no database name in the URL path');
+    if (!parsed.password) throw new Error('no password in the URL');
 
     return {
         host: parsed.hostname,
-        port: parsed.port || '5432',
-        user: decodeURIComponent(parsed.username),
-        password,
-        database,
+        database: parsed.pathname.replace(/^\//, ''),
+        params: parsed.searchParams,
     };
 }
 
-const cfg = parse(readArg());
+const cfg = inspect(url);
 
-// Render Postgres hosts come in two shapes, and using the wrong one fails in
-// confusing ways:
-//   internal -> "dpg-davuu7m0tbcc73fgo1cg-a"                  (no dots at all)
-//   external -> "dpg-davuu7m0tbcc73fgo1cg-a.oregon-postgres.render.com"
-// Internal resolves only inside Render's network, so a service uses it and your
-// laptop cannot. External resolves everywhere, so your laptop can and Render
-// services generally should not (it bills bandwidth for every request).
-const isInternal = !cfg.host.includes('.');
-const looksLikeRender = /^dpg-[a-z0-9]+-a$/i.test(cfg.host) || /\.render\.com$/i.test(cfg.host);
-
-if (looksLikeRender && isInternal) {
-    console.log('  host looks INTERNAL (Render private network)');
-    console.log('  -> a Render service can use this; your machine cannot.');
-} else if (looksLikeRender) {
-    console.log('  host looks EXTERNAL (reachable from anywhere)');
-    console.log('  -> fine for local dev:online; Render services should use the INTERNAL url.');
-} else {
-    console.warn(`  WARNING: "${cfg.host}" is not shaped like a Render Postgres host.`);
-    console.warn('           If this is meant to be Render, check you copied the whole host.');
+// Supabase calls the IPv6-only direct host `db.<ref>.supabase.co`. Render has no
+// outbound IPv6, so only the session pooler works from the service.
+if (/^db\..+\.supabase\.co$/i.test(cfg.host)) {
+    console.warn(`  WARNING: "${cfg.host}" is Supabase's DIRECT host, which is IPv6-only.`);
+    console.warn('           Render cannot reach it. Use Connect -> Session pooler instead.');
 }
 
-const network = isInternal ? 'INTERNAL' : 'EXTERNAL';
+// pg 8.20 treats sslmode=require as verify-full, and the pooler's certificate
+// is self-signed. uselibpqcompat restores the "encrypt, do not verify" meaning.
+if (cfg.params.get('sslmode') === 'require' && cfg.params.get('uselibpqcompat') !== 'true') {
+    console.warn('  WARNING: sslmode=require without uselibpqcompat=true will fail with');
+    console.warn('           SELF_SIGNED_CERT_IN_CHAIN on Supabase. Add &uselibpqcompat=true.');
+}
+
+/** Hides the password when printing the URL. */
+const masked = url.replace(/(:\/\/[^:/@]+:)[^@]+@/, '$1********@');
 
 // Carry over anything already in the file that this script does not own, so
-// re-running it does not wipe the PayChangu keys.
+// re-running it does not wipe secrets.
 const previous = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
-const keep = (key) => {
+const keep = (key, fallback = '') => {
     const hit = previous.match(new RegExp(`^${key}=(.*)$`, 'm'));
-    return hit ? hit[1].trim() : '';
+    return hit ? hit[1].trim() : fallback;
 };
 
-const paychanguSecret = keep('PAYCHANGU_SECRET_KEY');
-const webhookSecret = keep('WEBHOOK_SECRET');
-const paychanguBase = keep('PAYCHANGU_BASE_URL') || 'https://api.paychangu.com';
+const paychanguSecret = keep('PAYCHANGU_SECRET_KEY', 'SEC-TEST-your-key-here');
+const webhookSecret = keep('WEBHOOK_SECRET', 'wh_sec_test_your-webhook-secret');
+const paychanguBase = keep('PAYCHANGU_BASE_URL', 'https://api.paychangu.com');
+const jwtSecret = keep('JWT_SECRET');
 
-const body = `# ONLINE / Render target. Git-ignored — see .env.production.example.
+const body = `# ONLINE target. Git-ignored — see .env.production.example.
 #
-# Generated by scripts/configure-online.mjs from the ${network} Database URL.
-#
-${
-    isInternal
-        ? `# Render's INTERNAL host only resolves inside Render's network, so this
-# file is a faithful mirror of what the deployed service sees but CANNOT be
-# reached from your machine. For local dev:online, regenerate it with the
-# external URL instead.`
-        : `# This is the EXTERNAL host, so it works from your machine for
-# dev:online. The deployed service is given the INTERNAL url instead, so the
-# two differ by design - do not assume they are interchangeable.`
-}
+# Generated by scripts/configure-online.mjs.
 SERVER_MODE=online
 NODE_ENV=production
 
-DB_HOST=${cfg.host}
-DB_PORT=${cfg.port}
-DB_USER=${cfg.user}
-DB_PASSWORD=${cfg.password}
-DB_NAME=${cfg.database}
+# One variable: server.ts and scripts/migrate.mjs agree on the database.
+DATABASE_URL=${url}
 
-# Render's Postgres refuses plaintext connections.
+# Managed Postgres refuses plaintext connections.
 DB_SSL=true
 DB_CONNECT_ATTEMPTS=10
 
+# Signs every access token. Required when NODE_ENV=production.
+${
+    jwtSecret
+        ? `JWT_SECRET=${jwtSecret}`
+        : `# JWT_SECRET is empty — generate one before running in production:
+#   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+}
+
 # PayChangu TEST keys. Swap for live keys once the app is fully tested.
-PAYCHANGU_SECRET_KEY=${paychanguSecret || 'SEC-TEST-your-key-here'}
+PAYCHANGU_SECRET_KEY=${paychanguSecret}
 PAYCHANGU_BASE_URL=${paychanguBase}
-WEBHOOK_SECRET=${webhookSecret || 'wh_sec_test_your-webhook-secret'}
+WEBHOOK_SECRET=${webhookSecret}
 `;
 
 fs.writeFileSync(target, body, 'utf8');
 
 console.log('\nWrote backend/.env.production');
-console.log(`  DB_HOST   ${cfg.host}`);
-console.log(`  DB_PORT   ${cfg.port}`);
-console.log(`  DB_USER   ${cfg.user}`);
-console.log(`  DB_NAME   ${cfg.database}`);
-console.log(`  DB_SSL    true`);
-console.log(`  password ${'*'.repeat(cfg.password.length)} (${cfg.password.length} chars, not shown)`);
-if (!paychanguSecret || !webhookSecret) {
-    console.log('\n  Still empty: PAYCHANGU_SECRET_KEY / WEBHOOK_SECRET');
+console.log(`  database ${cfg.database}`);
+console.log(`  host     ${cfg.host}`);
+console.log(`  url      ${masked}`);
+if (!jwtSecret) console.log('\n  Still empty: JWT_SECRET (the server refuses to boot in production without it)');
+if (!previous.includes('PAYCHANGU_SECRET_KEY=')) {
+    console.log('  Still empty: PAYCHANGU_SECRET_KEY / WEBHOOK_SECRET');
     console.log('  Copy them from backend/.env, or set them on the Render service.');
 }
