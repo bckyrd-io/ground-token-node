@@ -106,7 +106,7 @@ async function applySql(label, file) {
  */
 async function hashLegacyPasswords() {
     const { rows } = await client.query(
-        `SELECT id, password FROM users WHERE password IS NULL OR password NOT LIKE '$2%'`
+        `SELECT id, password FROM public.users WHERE password IS NULL OR password NOT LIKE '$2%'`
     );
 
     if (rows.length === 0) {
@@ -118,7 +118,7 @@ async function hashLegacyPasswords() {
         const plain = row.password ?? '';
         const secret = plain.length > 0 ? plain : crypto.randomBytes(32).toString('hex');
         // hashSync is safe here: this is a one-shot script, not a request path.
-        await client.query(`UPDATE users SET password = $1 WHERE id = $2`, [
+        await client.query(`UPDATE public.users SET password = $1 WHERE id = $2`, [
             bcrypt.hashSync(secret, 10),
             row.id,
         ]);
