@@ -1,12 +1,12 @@
 import { COLORS, FORM_INPUT_TOKENS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollView, BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState, forwardRef } from 'react';
-import { Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useStore } from '@/app/store';
+import { useStore, authHeaders } from '@/app/store';
 import { showToast } from '@/app/toast';
 // eslint-disable-next-line import/no-named-as-default
 import ScreenBottomSheet from '@/components/ScreenBottomSheet';
@@ -17,7 +17,15 @@ export const ConfirmPaymentSheet = forwardRef<any, { activityId?: string }>((pro
     };
     const router = useRouter();
     const activityId = props.activityId || '1';
-    const { activityDetails, fetchActivityDetail, profile, setProfile } = useStore();
+    const {
+        activityDetails,
+        fetchActivityDetail,
+        profile,
+        setProfile,
+        token,
+        isOnline,
+        ensureCustomerSession,
+    } = useStore();
     const activity = activityDetails[activityId];
     const [selectedProvider, setSelectedProvider] = useState('airtel');
     const [phoneNumber, setPhoneNumber] = useState('');
@@ -63,7 +71,7 @@ export const ConfirmPaymentSheet = forwardRef<any, { activityId?: string }>((pro
             attempts++;
 
             try {
-                const response = await fetch(`${serverIp}/api/payment/status/${chargeId}`);
+                const response = await fetch(`${serverIp}/api/payment/status/${chargeId}`, { headers: authHeaders() });
                 const data = await response.json();
 
                 if (response.ok) {
@@ -133,22 +141,35 @@ export const ConfirmPaymentSheet = forwardRef<any, { activityId?: string }>((pro
             showToast('Please enter phone number');
             return;
         }
+        if (!isOnline) {
+            showToast('Payments require an active internet connection.', 'error');
+            return;
+        }
 
         setIsLoading(true);
 
         try {
+            if (!token || !profile?.id) {
+                const authed = await ensureCustomerSession();
+                if (!authed) {
+                    showToast('Could not verify your customer session. Please try again online.');
+                    setIsLoading(false);
+                    return;
+                }
+            }
+
             const serverIp = API_URL;
             const response = await fetch(`${serverIp}/api/payment/process`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...authHeaders(),
                 },
                 body: JSON.stringify({
                     phoneNumber,
                     amount: activity.price,
                     provider: selectedProvider,
                     activityId,
-                    userId: profile?.id
                 }),
             });
 
@@ -226,7 +247,7 @@ export const ConfirmPaymentSheet = forwardRef<any, { activityId?: string }>((pro
                         <Text style={styles.label}>Phone Number</Text>
                         <View style={styles.inputWrapper}>
                             <MaterialIcons name="phone-iphone" size={20} color={COLORS.slate400} style={styles.inputIcon} />
-                            <TextInput
+                            <BottomSheetTextInput
                                 style={styles.input}
                                 placeholder="088XXXXXXX"
                                 placeholderTextColor={COLORS.slate400}

@@ -5,12 +5,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { useStore } from '../store';
+import { useStore, authHeaders } from '../store';
 import { PlayTimerSheet } from '@/components/screens/PlayTimerSheet';
 import { RatingFeedbackSheet } from '@/components/screens/RatingFeedbackSheet';
 
 export default function MyTokensScreen() {
-    const { tokens, fetchTokens, updateToken, profile, serverIp } = useStore();
+    const { tokens, fetchTokens, updateToken, profile, serverIp, provider } = useStore();
+    const brandColor = provider?.primaryColor || COLORS.primary;
     const playTimerRef = useRef<BottomSheetModal>(null);
     const ratingFeedbackRef = useRef<BottomSheetModal>(null);
     const [selectedTokenId, setSelectedTokenId] = useState<string>('');
@@ -64,7 +65,9 @@ export default function MyTokensScreen() {
                 
                 return () => clearInterval(interval);
             }
-        }, [fetchTokens, profile?.id])
+            // `profile` (not `profile?.id`) is what React Compiler infers this
+            // callback reads, so it must be the declared dependency.
+        }, [fetchTokens, profile])
     );
 
     return (
@@ -85,6 +88,7 @@ export default function MyTokensScreen() {
                                 try {
                                     const response = await fetch(`${serverIp}/api/tokens/${token.id}/start`, {
                                         method: 'POST',
+                                        headers: authHeaders(),
                                     });
                                     const result = await response.json();
 
@@ -122,14 +126,14 @@ export default function MyTokensScreen() {
                             <Text style={styles.tokenCode}>{token.code}</Text>
                         </View>
                         {token.status === 'ready' || token.status === 'in_use' ? (
-                            <View style={[styles.readyBadge, token.activityType === 'food' && styles.foodReadyBadge]}>
+                            <View style={[styles.readyBadge, { backgroundColor: brandColor }, token.activityType === 'food' && styles.foodReadyBadge]}>
                                 <Text style={styles.readyBadgeText}>
                                     {token.activityType === 'food' ? 'Ready to Serve' : 'Ready to Play'}
                                 </Text>
                             </View>
                         ) : (
-                            <View style={[styles.queueBadge, token.activityType === 'food' && styles.foodQueueBadge]}>
-                                <Text style={styles.queueBadgeText}>
+                            <View style={[styles.queueBadge, { backgroundColor: `${brandColor}18`, borderColor: `${brandColor}33` }, token.activityType === 'food' && styles.foodQueueBadge]}>
+                                <Text style={[styles.queueBadgeText, { color: brandColor }]}>
                                     {token.activityType === 'food' ? 'Order #' : 'Queue Position: '}{token.queuePosition}
                                 </Text>
                             </View>
@@ -137,7 +141,7 @@ export default function MyTokensScreen() {
                     </View>
 
                     {/* QR Code */}
-                    <View style={styles.qrContainer}>
+                    <View style={[styles.qrContainer, { borderColor: brandColor }]}>
                         <QRCode
                             value={token.code}
                             size={192}
@@ -145,10 +149,10 @@ export default function MyTokensScreen() {
                             backgroundColor={COLORS.white}
                         />
                         {/* Corner Accents */}
-                        <View style={[styles.corner, styles.topLeft]} />
-                        <View style={[styles.corner, styles.topRight]} />
-                        <View style={[styles.corner, styles.bottomLeft]} />
-                        <View style={[styles.corner, styles.bottomRight]} />
+                        <View style={[styles.corner, { borderColor: brandColor }, styles.topLeft]} />
+                        <View style={[styles.corner, { borderColor: brandColor }, styles.topRight]} />
+                        <View style={[styles.corner, { borderColor: brandColor }, styles.bottomLeft]} />
+                        <View style={[styles.corner, { borderColor: brandColor }, styles.bottomRight]} />
                     </View>
                 </TouchableOpacity>
             ))}

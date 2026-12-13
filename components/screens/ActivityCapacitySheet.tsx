@@ -2,6 +2,7 @@ import { showToast } from '@/app/toast';
 import { ScreenBottomSheet } from '@/components/ScreenBottomSheet';
 import { COLORS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
+import { authHeaders } from '@/app/store';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -69,8 +70,8 @@ export const ActivityCapacitySheet = forwardRef<any, ActivityCapacitySheetProps>
 
             try {
                 const [activityResponse, tokensResponse] = await Promise.all([
-                    fetch(`${serverIp}/api/activities/${selectedActivity.id}`),
-                    fetch(`${serverIp}/api/tokens`),
+                    fetch(`${serverIp}/api/activities/${selectedActivity.id}`, { headers: authHeaders() }),
+                    fetch(`${serverIp}/api/tokens`, { headers: authHeaders() }),
                 ]);
 
                 if (!isMounted) {
@@ -174,6 +175,7 @@ export const ActivityCapacitySheet = forwardRef<any, ActivityCapacitySheetProps>
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...authHeaders(),
                 },
                 body: JSON.stringify({ isOpen: newValue }),
             });

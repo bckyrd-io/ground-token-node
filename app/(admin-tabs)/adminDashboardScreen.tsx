@@ -1,5 +1,6 @@
 import { COLORS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
+import { authHeaders, useStore } from '@/app/store';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Print from 'expo-print';
 import React, { useEffect, useState } from 'react';
@@ -26,17 +27,18 @@ interface DashboardData {
 }
 
 export default function AdminDashboardScreen() {
+    const provider = useStore((state) => state.provider);
+    const brandColor = provider?.primaryColor || COLORS.primary;
     const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
-    useEffect(() => {
-        fetchDashboardData();
-    }, []);
-
+    // Declared before the effect that calls it — hoisting it below caused a
+    // use-before-declaration lint error (and would break if the effect ever
+    // ran synchronously).
     const fetchDashboardData = async () => {
         try {
             const serverIp = API_URL;
-            const response = await fetch(`${serverIp}/api/admin/dashboard`);
+            const response = await fetch(`${serverIp}/api/admin/dashboard`, { headers: authHeaders() });
             
             if (response.ok) {
                 const data = await response.json();
@@ -65,12 +67,19 @@ export default function AdminDashboardScreen() {
         }
     };
 
+    useEffect(() => {
+        // False positive: `fetchDashboardData` only touches state after its
+        // first `await`, so nothing is set synchronously during this effect.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        fetchDashboardData();
+    }, []);
+
     const handleExportReport = async () => {
         try {
             showToast('Generating report...', 'success');
             
             const serverIp = API_URL;
-            const response = await fetch(`${serverIp}/api/admin/export-report`);
+            const response = await fetch(`${serverIp}/api/admin/export-report`, { headers: authHeaders() });
             
             if (!response.ok) {
                 throw new Error('Failed to fetch report data');
@@ -148,13 +157,13 @@ export default function AdminDashboardScreen() {
                 <meta charset="UTF-8">
                 <style>
                     body { font-family: Arial, sans-serif; margin: 40px; color: #333; }
-                    h1 { color: #2E7D32; border-bottom: 3px solid #2E7D32; padding-bottom: 10px; }
+                    h1 { color: ${brandColor}; border-bottom: 3px solid ${brandColor}; padding-bottom: 10px; }
                     h2 { color: #555; margin-top: 30px; }
                     .header { text-align: center; margin-bottom: 30px; }
                     .date { color: #777; font-size: 14px; }
                     .summary-box { 
                         background: #f5f5f5; 
-                        border-left: 4px solid #2E7D32; 
+                        border-left: 4px solid ${brandColor};
                         padding: 20px; 
                         margin: 20px 0;
                         border-radius: 4px;
@@ -172,7 +181,7 @@ export default function AdminDashboardScreen() {
                     .summary-value { 
                         font-size: 24px; 
                         font-weight: bold; 
-                        color: #2E7D32;
+                        color: ${brandColor};
                     }
                     table { 
                         width: 100%; 
@@ -180,7 +189,7 @@ export default function AdminDashboardScreen() {
                         margin-top: 15px;
                     }
                     th { 
-                        background: #2E7D32; 
+                        background: ${brandColor};
                         color: white; 
                         padding: 12px; 
                         text-align: left;
@@ -205,7 +214,7 @@ export default function AdminDashboardScreen() {
             </head>
             <body>
                 <div class="header">
-                    <h1>Gelato Kids - Admin Report</h1>
+                    <h1>${provider?.name || 'Ground Token'} - Admin Report</h1>
                     <p class="date">Generated on ${today}</p>
                 </div>
                 
@@ -269,7 +278,7 @@ export default function AdminDashboardScreen() {
                 </table>
                 
                 <div class="footer">
-                    <p>Gelato Kids Activity Center - Administrative Report</p>
+                    <p>${provider?.name || 'Ground Token'} - Administrative Report</p>
                     <p>This report was generated automatically from the management system.</p>
                 </div>
             </body>
@@ -321,8 +330,8 @@ const weekdayShortLabel = (dateStr: string): string => {
                     <Text style={styles.revenueValue}>{dashboardData.totalRevenue.toLocaleString()}</Text>
                 </View>
                 <View style={styles.trendRow}>
-                    <MaterialIcons name="trending-up" size={18} color={COLORS.primary} />
-                    <Text style={styles.trendText}>
+                    <MaterialIcons name="trending-up" size={18} color={brandColor} />
+                    <Text style={[styles.trendText, { color: brandColor }]}>
                         {dashboardData.completedTokens} of {dashboardData.totalTokens} completed
                     </Text>
                 </View>
@@ -341,7 +350,7 @@ const weekdayShortLabel = (dateStr: string): string => {
             </View>
 
             {/* Export Button */}
-            <TouchableOpacity style={styles.exportButton} activeOpacity={0.8} onPress={handleExportReport}>
+            <TouchableOpacity style={[styles.exportButton, { backgroundColor: brandColor }]} activeOpacity={0.8} onPress={handleExportReport}>
                 <MaterialIcons name="file-download" size={20} color={COLORS.white} />
                 <Text style={styles.exportText}>Export Report</Text>
             </TouchableOpacity>
@@ -374,18 +383,18 @@ const weekdayShortLabel = (dateStr: string): string => {
                                         styles.bar,
                                         {
                                             height: `${item.height}%`,
-                                            backgroundColor: isPeak ? COLORS.primary : 'rgba(46,125,50,0.2)',
+                                            backgroundColor: isPeak ? brandColor : `${brandColor}33`,
                                         },
                                     ]} />
                                 </View>
-                                <Text style={[styles.barLabel, isPeak && styles.barLabelActive]}>{item.day}</Text>
+                                <Text style={[styles.barLabel, isPeak && [styles.barLabelActive, { color: brandColor }]]}>{item.day}</Text>
                             </View>
                         );
                     })}
                 </View>
                 <Text style={styles.chartFooter}>
                     Peak visitation identified on{' '}
-                    <Text style={styles.chartHighlight}>
+                      <Text style={[styles.chartHighlight, { color: brandColor }]}>
                         {chartData.filter(d => d.visitors > 0 && d.visitors >= maxVisitors * 0.6).map(d => d.day).join(', ') || 'No peak days'}
                     </Text>
                 </Text>

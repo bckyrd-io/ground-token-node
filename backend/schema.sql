@@ -516,3 +516,74 @@ ALTER TABLE ONLY public.tokens
 --
 
 
+-- ============================================================
+-- M1: provider onboarding & customer identity
+-- ============================================================
+-- Kept at the end so a fresh `db:reset` creates these after the legacy
+-- tables exist. server.ts also runs this idempotently at boot, because a
+-- production database created before M1 already has the old tables and
+-- `db:migrate` refuses to re-apply a non-idempotent dump.
+
+CREATE TABLE IF NOT EXISTS public.providers (
+    id integer NOT NULL,
+    name character varying(120) NOT NULL,
+    slug character varying(140) NOT NULL,
+    code character varying(12),
+    description text,
+    logo character varying(255),
+    "coverImage" character varying(255),
+    "primaryColor" character varying(20) DEFAULT '#00c951'::character varying NOT NULL,
+    "welcomeMessage" text,
+    category character varying(80),
+    email character varying(255),
+    phone character varying(20),
+    address text,
+    "openingHours" character varying(255),
+    "paymentConfig" text,
+    "isActive" boolean DEFAULT true NOT NULL,
+    "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
+    "updatedAt" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+CREATE SEQUENCE IF NOT EXISTS public.providers_id_seq
+    AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+ALTER SEQUENCE public.providers_id_seq OWNED BY public.providers.id;
+ALTER TABLE ONLY public.providers ALTER COLUMN id SET DEFAULT nextval('public.providers_id_seq'::regclass);
+ALTER TABLE ONLY public.providers ADD CONSTRAINT providers_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.providers ADD CONSTRAINT providers_slug_key UNIQUE (slug);
+
+CREATE TABLE IF NOT EXISTS public.provider_keys (
+    id integer NOT NULL,
+    key character varying(64) NOT NULL,
+    label character varying(120),
+    type character varying(20) DEFAULT 'live'::character varying NOT NULL,
+    "maxUses" integer,
+    uses integer DEFAULT 0 NOT NULL,
+    "expiresAt" timestamp without time zone,
+    "isActive" boolean DEFAULT true NOT NULL,
+    "createdAt" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+CREATE SEQUENCE IF NOT EXISTS public.provider_keys_id_seq
+    AS integer START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+ALTER SEQUENCE public.provider_keys_id_seq OWNED BY public.provider_keys.id;
+ALTER TABLE ONLY public.provider_keys ALTER COLUMN id SET DEFAULT nextval('public.provider_keys_id_seq'::regclass);
+ALTER TABLE ONLY public.provider_keys ADD CONSTRAINT provider_keys_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.provider_keys ADD CONSTRAINT provider_keys_key_key UNIQUE (key);
+
+-- Human-friendly venue code customers type or scan to bind to a provider.
+ALTER TABLE public.providers ADD COLUMN IF NOT EXISTS code character varying(12);
+CREATE UNIQUE INDEX IF NOT EXISTS providers_code_unique ON public.providers (code) WHERE code IS NOT NULL;
+
+-- Which venue a user/customer/staff member belongs to.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS "providerId" integer;
+-- Installation UUID. Identifies a device for idempotent anonymous sign-up and
+-- duplicate prevention. NEVER accepted as an authentication credential.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS "installId" character varying(64);
+-- False for password-less customer accounts created during onboarding.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS "hasPassword" boolean DEFAULT true NOT NULL;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS preferences text;
+ALTER TABLE public.activities ADD COLUMN IF NOT EXISTS "providerId" integer;
+

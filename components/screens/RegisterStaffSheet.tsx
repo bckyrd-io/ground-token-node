@@ -1,9 +1,10 @@
 import { COLORS, FORM_INPUT_TOKENS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import { authHeaders } from '@/app/store';
+import { BottomSheetScrollView, BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useState, forwardRef } from 'react';
-import { Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { showToast } from '@/app/toast';
 import { ScreenBottomSheet } from '@/components/ScreenBottomSheet';
@@ -40,6 +41,7 @@ export const RegisterStaffSheet = forwardRef<any, RegisterStaffSheetProps>((prop
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...authHeaders(),
                 },
                 body: JSON.stringify(formData),
             });
@@ -75,7 +77,7 @@ export const RegisterStaffSheet = forwardRef<any, RegisterStaffSheetProps>((prop
                     <View style={styles.fieldGroup}>
                         <View style={styles.inputWrapper}>
                             <MaterialIcons name="person" size={20} color={COLORS.slate400} style={styles.inputIcon} />
-                            <TextInput
+                            <BottomSheetTextInput
                                 style={styles.textInput}
                             placeholder="Username"
                             placeholderTextColor={COLORS.slate400}
@@ -89,7 +91,7 @@ export const RegisterStaffSheet = forwardRef<any, RegisterStaffSheetProps>((prop
                     <View style={styles.fieldGroup}>
                         <View style={styles.inputWrapper}>
                             <MaterialIcons name="email" size={20} color={COLORS.slate400} style={styles.inputIcon} />
-                            <TextInput
+                            <BottomSheetTextInput
                                 style={styles.textInput}
                             placeholder="Email address"
                             placeholderTextColor={COLORS.slate400}
@@ -104,7 +106,7 @@ export const RegisterStaffSheet = forwardRef<any, RegisterStaffSheetProps>((prop
                     <View style={styles.fieldGroup}>
                         <View style={styles.inputWrapper}>
                             <MaterialIcons name="phone" size={20} color={COLORS.slate400} style={styles.inputIcon} />
-                            <TextInput
+                            <BottomSheetTextInput
                                 style={styles.textInput}
                             placeholder="Phone number"
                             placeholderTextColor={COLORS.slate400}
@@ -127,7 +129,7 @@ export const RegisterStaffSheet = forwardRef<any, RegisterStaffSheetProps>((prop
                     <View style={styles.fieldGroup}>
                         <View style={styles.inputWrapper}>
                             <MaterialIcons name="lock" size={20} color={COLORS.slate400} style={styles.inputIcon} />
-                            <TextInput
+                            <BottomSheetTextInput
                                 style={[styles.textInput, { paddingRight: 48 }]}
                                 placeholder="Create a secure password"
                                 placeholderTextColor={COLORS.slate400}

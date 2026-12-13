@@ -4,10 +4,12 @@ import { showToast } from '@/app/toast';
 import ScreenBottomSheet from '@/components/ScreenBottomSheet';
 import { COLORS, FORM_INPUT_TOKENS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React, { forwardRef, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 type LoginSheetProps = {
@@ -20,7 +22,9 @@ const PASSWORD_MAX = 255;
 
 export const LoginSheet = forwardRef<any, LoginSheetProps>((props, ref) => {
     const router = useRouter();
-    const { setProfile } = useStore();
+    const { setProfile, setToken, setProvider, completeOnboarding, provider } = useStore();
+    const brandColor = provider?.primaryColor || COLORS.primary;
+    const brandName = provider?.name || 'Ground Token';
     const [showPassword, setShowPassword] = useState(false);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -84,16 +88,23 @@ export const LoginSheet = forwardRef<any, LoginSheetProps>((props, ref) => {
                 showToast('Login successful!', 'success');
 
                 const userData = {
-                    id: data.user.id,
+                    id: String(data.user.id),
                     username: data.user.username,
                     role: data.user.role,
                     email: data.user.email,
                     phone: data.user.phone || '',
+                    providerId: data.user.providerId ?? null,
+                    hasPassword: data.user.hasPassword !== false,
                     avatar: 'https://picsum.photos/200',
                     createdAt: new Date().toISOString(),
                 };
 
+                // The token must land before the profile: every subsequent
+                // authenticated call reads it from the store via authHeaders().
+                setToken(data.token || null);
                 setProfile(userData);
+                if (data.provider) setProvider(data.provider);
+                completeOnboarding();
                 props.onLoginSuccess?.();
                 closeSheet();
 
@@ -117,13 +128,22 @@ export const LoginSheet = forwardRef<any, LoginSheetProps>((props, ref) => {
         <ScreenBottomSheet ref={ref} snapPoints={['90%']} onDismiss={props.onDismiss}>
             <SafeAreaView style={[styles.safeArea, { backgroundColor: 'transparent' }]}>
                 <View style={styles.container}>
-                    {/* <Text style={styles.formTitle}>Welcome Back</Text>
-                    <Text style={styles.formSubtitle}>Welcome Back</Text> */}
+                    <View style={styles.brandHeader}>
+                        {provider?.logo ? (
+                            <Image source={{ uri: provider.logo }} style={styles.brandLogo} contentFit="cover" />
+                        ) : (
+                            <View style={[styles.brandLogoPlaceholder, { backgroundColor: `${brandColor}18` }]}>
+                                <MaterialIcons name="confirmation-number" size={28} color={brandColor} />
+                            </View>
+                        )}
+                        <Text style={[styles.brandName, { color: brandColor }]}>{brandName}</Text>
+                        <Text style={styles.brandSubtitle}>Sign in to your account</Text>
+                    </View>
 
                     <View style={styles.field}>
                         <View style={styles.inputWrapper}>
                             <MaterialIcons name="person" size={20} color={COLORS.slate400} style={styles.inputIcon} />
-                            <TextInput
+                            <BottomSheetTextInput
                                 style={styles.textInput}
                                 placeholder="Enter your username"
                                 placeholderTextColor={FORM_INPUT_TOKENS.placeholderColor}
@@ -141,7 +161,7 @@ export const LoginSheet = forwardRef<any, LoginSheetProps>((props, ref) => {
                     <View style={styles.field}>
                         <View style={styles.inputWrapper}>
                             <MaterialIcons name="lock" size={20} color={COLORS.slate400} style={styles.inputIcon} />
-                            <TextInput
+                            <BottomSheetTextInput
                                 style={styles.textInput}
                                 placeholder="Enter your password"
                                 placeholderTextColor={FORM_INPUT_TOKENS.placeholderColor}
@@ -163,7 +183,7 @@ export const LoginSheet = forwardRef<any, LoginSheetProps>((props, ref) => {
                     </View>
 
                     <TouchableOpacity
-                        style={styles.loginButton}
+                        style={[styles.loginButton, { backgroundColor: brandColor }]}
                         activeOpacity={0.9}
                         onPress={handleLogin}
                         disabled={isLoading}
@@ -189,6 +209,35 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         paddingHorizontal: 24,
         paddingBottom: 32,
+    },
+    brandHeader: {
+        alignItems: 'center',
+        marginBottom: 28,
+    },
+    brandLogo: {
+        width: 72,
+        height: 72,
+        borderRadius: 20,
+        marginBottom: 12,
+    },
+    brandLogoPlaceholder: {
+        width: 72,
+        height: 72,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+    },
+    brandName: {
+        fontSize: 24,
+        fontWeight: '800',
+        textAlign: 'center',
+    },
+    brandSubtitle: {
+        fontSize: 14,
+        color: COLORS.slate500,
+        textAlign: 'center',
+        marginTop: 6,
     },
     formTitle: {
         fontSize: 24,

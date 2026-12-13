@@ -1,9 +1,9 @@
 import { COLORS } from '@/constants/theme';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { Redirect, useRouter, type Href } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Animated,
+    ActivityIndicator,
     Dimensions,
     FlatList,
     Platform,
@@ -11,11 +11,14 @@ import {
     Text,
     TouchableOpacity,
     View,
-    ViewToken,
+    type ListViewToken,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useStore } from './store';
 
 const { width } = Dimensions.get('window');
+const SLIDE_WIDTH = width - 48;
+const SLIDE_GAP = 16;
 
 const SLIDES = [
     {
@@ -44,11 +47,19 @@ const SLIDES = [
     },
 ];
 
-export default function OnboardingScreen() {
+export default function WelcomeCarouselScreen() {
     const router = useRouter();
+    const isHydrated = useStore((state) => state.isHydrated);
+    const hasOnboarded = useStore((state) => state.hasOnboarded);
+    const provider = useStore((state) => state.provider);
+    const token = useStore((state) => state.token);
+    const profile = useStore((state) => state.profile);
+    const ensureCustomerSession = useStore((state) => state.ensureCustomerSession);
     const [activeIndex, setActiveIndex] = useState(0);
+    const [starting, setStarting] = useState(false);
     const flatListRef = useRef<FlatList>(null);
-    const fadeAnim = useRef(new Animated.Value(1)).current;
+
+    const brandColor = provider?.primaryColor || COLORS.primary;
 
     // Auto-slide every 4 seconds
     useEffect(() => {
@@ -63,15 +74,49 @@ export default function OnboardingScreen() {
         return () => clearInterval(interval);
     }, [activeIndex]);
 
-    const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
         if (viewableItems.length > 0) {
             setActiveIndex(viewableItems[0].index ?? 0);
         }
-    }).current;
+    }, []);
 
-    const viewabilityConfig = useRef({
-        viewAreaCoveragePercentThreshold: 50,
-    }).current;
+    const viewabilityConfig = useMemo(
+        () => ({ viewAreaCoveragePercentThreshold: 50 }),
+        []
+    );
+
+    // Wait for SQLite hydration before deciding the initial route.
+    if (!isHydrated) {
+        return (
+            <SafeAreaView style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={brandColor} />
+            </SafeAreaView>
+        );
+    }
+
+    // First-time users always start on the selection-first onboarding flow.
+    if (!hasOnboarded) {
+        return <Redirect href={'/onboarding' as Href} />;
+    }
+
+    // Signed-in users resume straight into their workspace.
+    if (token && profile?.id) {
+        if (profile.role === 'admin' || profile.role === 'staff') {
+            return <Redirect href="/(admin-tabs)/adminDashboardScreen" />;
+        }
+        return <Redirect href="/(visitor-tabs)/activityCatalogScreen" />;
+    }
+
+    const handleGetStarted = async () => {
+        if (starting) return;
+        setStarting(true);
+        try {
+            await ensureCustomerSession();
+        } finally {
+            setStarting(false);
+            router.push('/(visitor-tabs)/activityCatalogScreen');
+        }
+    };
 
     const renderItem = ({ item }: { item: typeof SLIDES[0] }) => (
         <View style={styles.slideContainer}>
@@ -90,7 +135,9 @@ export default function OnboardingScreen() {
             <View style={styles.container}>
                 {/* Header Branding */}
                 <View style={styles.header}>
-                    <Text style={styles.brandName}>Ground Token</Text>
+                    <Text style={[styles.brandName, { color: brandColor }]}>
+                        {provider?.name || 'Ground Token'}
+                    </Text>
                     <Text style={styles.brandTagline}>Safe & Fun Play Access</Text>
                 </View>
 
@@ -108,12 +155,12 @@ export default function OnboardingScreen() {
                         viewabilityConfig={viewabilityConfig}
                         snapToAlignment="center"
                         decelerationRate="fast"
-                        snapToInterval={width - 48 + 16}
+                        snapToInterval={SLIDE_WIDTH + SLIDE_GAP}
                         contentContainerStyle={styles.flatListContent}
                         ItemSeparatorComponent={() => <View style={styles.separator} />}
                         getItemLayout={(_, index) => ({
-                            length: width - 48 + 16,
-                            offset: (width - 48 + 16) * index,
+                            length: SLIDE_WIDTH + SLIDE_GAP,
+                            offset: (SLIDE_WIDTH + SLIDE_GAP) * index,
                             index,
                         })}
                         onScrollToIndexFailed={(info) => {
@@ -121,12 +168,8 @@ export default function OnboardingScreen() {
                         }}
                     />
 
-                    <Animated.Text style={[styles.slideTitle, { opacity: fadeAnim }]}>
-                        {SLIDES[activeIndex].title}
-                    </Animated.Text>
-                    <Animated.Text style={[styles.slideDescription, { opacity: fadeAnim }]}>
-                        {SLIDES[activeIndex].description}
-                    </Animated.Text>
+                    <Text style={styles.slideTitle}>{SLIDES[activeIndex].title}</Text>
+                    <Text style={styles.slideDescription}>{SLIDES[activeIndex].description}</Text>
 
                     {/* Carousel Indicators */}
                     <View style={styles.indicators}>
@@ -143,7 +186,7 @@ export default function OnboardingScreen() {
                                 <View
                                     style={[
                                         styles.dot,
-                                        index === activeIndex && styles.dotActive,
+                                        index === activeIndex && [styles.dotActive, { backgroundColor: brandColor }],
                                     ]}
                                 />
                             </TouchableOpacity>
@@ -154,19 +197,20 @@ export default function OnboardingScreen() {
                 {/* Actions */}
                 <View style={styles.actions}>
                     <TouchableOpacity
-                        style={styles.primaryButton}
+                        style={[styles.primaryButton, { backgroundColor: brandColor }]}
                         activeOpacity={0.9}
-                        onPress={() => router.push('/(visitor-tabs)/activityCatalogScreen')}
+                        onPress={handleGetStarted}
+                        disabled={starting}
                     >
-                        <Text style={styles.primaryButtonText}>Get 
-                            started
+                        <Text style={styles.primaryButtonText}>
+                            {starting ? 'Opening...' : 'Get started'}
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         onPress={() => router.push('/loginScreen')}
                     >
-                        <Text style={styles.secondaryLink}>Login</Text>
+                        <Text style={[styles.secondaryLink, { color: brandColor }]}>Login</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -175,6 +219,12 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
+    loadingContainer: {
+        flex: 1,
+        backgroundColor: COLORS.white,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
     safeArea: {
         flex: 1,
         backgroundColor: COLORS.white,
@@ -193,8 +243,8 @@ const styles = StyleSheet.create({
     brandName: {
         fontSize: 30,
         fontWeight: '800',
-        color: COLORS.primary,
         letterSpacing: -0.5,
+        textAlign: 'center',
     },
     brandTagline: {
         fontSize: 14,
@@ -202,6 +252,7 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         marginTop: 8,
         marginBottom: 16,
+        textAlign: 'center',
     },
     carouselSection: {
         flex: 1,
@@ -213,10 +264,10 @@ const styles = StyleSheet.create({
         paddingHorizontal: 0,
     },
     separator: {
-        width: 16,
+        width: SLIDE_GAP,
     },
     slideContainer: {
-        width: width - 48,
+        width: SLIDE_WIDTH,
     },
     imageCard: {
         width: '100%',
@@ -234,6 +285,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         color: COLORS.slate900,
         marginTop: 6,
+        textAlign: 'center',
     },
     slideDescription: {
         fontSize: 14,
@@ -256,7 +308,6 @@ const styles = StyleSheet.create({
     },
     dotActive: {
         width: 24,
-        backgroundColor: COLORS.primary,
     },
     actions: {
         width: '100%',
@@ -265,7 +316,6 @@ const styles = StyleSheet.create({
     },
     primaryButton: {
         width: '100%',
-        backgroundColor: COLORS.primary,
         paddingVertical: 16,
         borderRadius: 12,
         marginTop: 16,
@@ -277,7 +327,6 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     secondaryLink: {
-        color: COLORS.primary,
         fontSize: 14,
         fontWeight: '600',
         paddingVertical: 16,

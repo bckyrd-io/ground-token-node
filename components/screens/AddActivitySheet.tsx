@@ -1,15 +1,15 @@
 import { COLORS, FORM_INPUT_TOKENS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
+import { BottomSheetScrollView, BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { File as ExpoFile } from 'expo-file-system';
 import * as Location from 'expo-location';
 import React, { useEffect, useState, forwardRef } from 'react';
-import { Alert, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useStore } from '@/app/store';
+import { useStore, authHeaders } from '@/app/store';
 import { showToast } from '@/app/toast';
 import { ScreenBottomSheet } from '@/components/ScreenBottomSheet';
 
@@ -133,6 +133,9 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
                 method: 'POST',
                 // Important: Don't set Content-Type header for React Native FormData
                 // Let the browser/set it automatically with boundary
+                // Only Authorization goes here — a manual Content-Type would
+                // clobber the multipart boundary and break the upload.
+                headers: authHeaders(),
                 body: formData,
             });
 
@@ -225,7 +228,7 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
                     {/* Activity Name */}
                     <View style={styles.fieldGroup}>
                         <Text style={styles.label}>{activity.type === 'food' ? 'Food Item Name' : 'Activity Name'}</Text>
-                        <TextInput
+                        <BottomSheetTextInput
                             style={styles.input}
                             placeholder={activity.type === 'food' ? 'Enter food item name' : 'Enter activity name'}
                             value={activity.name}
@@ -264,7 +267,7 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
                         </TouchableOpacity>
                         <View style={[styles.row, { marginTop: 12 }]}>
                             <View style={{ flex: 1 }}>
-                                <TextInput
+                                <BottomSheetTextInput
                                     style={styles.textInput}
                                     placeholder="Latitude"
                                     value={latitude}
@@ -274,7 +277,7 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
                                 />
                             </View>
                             <View style={{ flex: 1, marginLeft: 16 }}>
-                                <TextInput
+                                <BottomSheetTextInput
                                     style={styles.textInput}
                                     placeholder="Longitude"
                                     value={longitude}
@@ -288,7 +291,7 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
 
                     <View style={styles.fieldGroup}>
                         <Text style={styles.label}>Description</Text>
-                        <TextInput
+                        <BottomSheetTextInput
                             style={[styles.input, styles.textArea]}
                             placeholder={activity.type === 'food' ? 'Describe this meal item' : 'Describe this activity'}
                             value={activity.description}
@@ -304,7 +307,7 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
                             <Text style={styles.label}>Pricing</Text>
                             <View style={styles.prefixInput}>
                                 <Text style={styles.prefix}>MWK</Text>
-                                <TextInput
+                                <BottomSheetTextInput
                                     style={styles.inputWithoutBorder}
                                     placeholder="0"
                                     value={activity.price}
@@ -318,7 +321,7 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
                         <View style={[styles.fieldGroup, { flex: 1, marginLeft: 16 }]}>
                             <Text style={styles.label}>Number</Text>
                             <View style={styles.suffixInput}>
-                                <TextInput
+                                <BottomSheetTextInput
                                     style={styles.inputWithoutBorder}
                                     placeholder="0"
                                     value={activity.capacity}
@@ -369,7 +372,7 @@ export const AddActivitySheet = forwardRef<any, any>((props, ref) => {
 
                     //     {activity.safetyRules.map((rule, index) => (
                     //         <View key={index} style={styles.ruleItem}>
-                    //             <TextInput
+                    //             <BottomSheetTextInput
                     //                 style={[styles.input, { flex: 1 }]}
                     //                 placeholder={`Safety rule ${index + 1}`}
                     //                 value={rule}

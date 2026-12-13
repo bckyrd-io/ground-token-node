@@ -5,7 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { useStore } from '../store';
+import { useStore, authHeaders } from '../store';
 import { RegisterStaffSheet } from '@/components/screens/RegisterStaffSheet';
 import { StaffActivitySheet } from '@/components/screens/StaffActivitySheet';
 import { showToast } from '@/app/toast';
@@ -20,7 +20,8 @@ type SelectedStaff = {
 export default function StaffManagementScreen() {
     const registerStaffRef = useRef<BottomSheetModal>(null);
     const staffActivityRef = useRef<BottomSheetModal>(null);
-    const { staff, fetchStaff } = useStore();
+    const { staff, fetchStaff, provider } = useStore();
+    const brandColor = provider?.primaryColor || COLORS.primary;
     const [selectedStaff, setSelectedStaff] = useState<SelectedStaff | null>(null);
 
     useFocusEffect(
@@ -53,6 +54,7 @@ export default function StaffManagementScreen() {
                             const serverIp = API_URL;
                             const response = await fetch(`${serverIp}/api/staff/${staffId}`, {
                                 method: 'DELETE',
+                                headers: authHeaders(),
                             });
                             const data = await response.json();
 
@@ -77,19 +79,19 @@ export default function StaffManagementScreen() {
         <>
             <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
                 {/* On Duty Card */}
-                <View style={styles.dutyCard}>
-                    <Text style={styles.dutyLabel}>On Duty</Text>
+                <View style={[styles.dutyCard, { backgroundColor: `${brandColor}18`, borderColor: `${brandColor}33` }]}>
+                    <Text style={[styles.dutyLabel, { color: brandColor }]}>On Duty</Text>
                     <Text style={styles.dutyValue}>{activeStaffCount}</Text>
                 </View>
 
                 {/* Register Button */}
                 <TouchableOpacity
-                    style={styles.registerButton}
+                    style={[styles.registerButton, { borderColor: brandColor }]}
                     activeOpacity={0.7}
                     onPress={() => registerStaffRef.current?.present()}
                 >
-                    <MaterialIcons name="add" size={20} color={COLORS.primary} />
-                    <Text style={styles.registerButtonText}>Register New Staff</Text>
+                    <MaterialIcons name="add" size={20} color={brandColor} />
+                    <Text style={[styles.registerButtonText, { color: brandColor }]}>Register New Staff</Text>
                 </TouchableOpacity>
 
                 {/* Staff Section */}
@@ -102,11 +104,11 @@ export default function StaffManagementScreen() {
 
                         const badgeStyle = isUnassigned
                             ? styles.unassignedBadge
-                            : (isOffDuty ? styles.offDutyBadge : styles.activeBadge);
+                            : (isOffDuty ? styles.offDutyBadge : [styles.activeBadge, { backgroundColor: `${brandColor}18` }]);
 
                         const textStyle = isUnassigned
                             ? styles.unassignedText
-                            : (isOffDuty ? styles.offDutyText : styles.activeText);
+                            : (isOffDuty ? styles.offDutyText : [styles.activeText, { color: brandColor }]);
 
                         return (
                             <TouchableOpacity

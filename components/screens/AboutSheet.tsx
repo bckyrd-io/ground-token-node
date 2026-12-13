@@ -1,13 +1,18 @@
 import { COLORS } from '@/constants/theme';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import React, { forwardRef } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useStore } from '@/app/store';
 // eslint-disable-next-line import/no-named-as-default
 import ScreenBottomSheet from '@/components/ScreenBottomSheet';
 
 export const AboutSheet = forwardRef<any, any>((props, ref) => {
+    const provider = useStore((state) => state.provider);
+    const brandColor = provider?.primaryColor || COLORS.primary;
+    const brandName = provider?.name || 'Ground Token';
 
     return (
         <ScreenBottomSheet ref={ref} snapPoints={['90%']} scrollable>
@@ -16,33 +21,48 @@ export const AboutSheet = forwardRef<any, any>((props, ref) => {
                     {/* App Logo/Header */}
                     <View style={styles.logoHeader}>
                         <View style={styles.logoContainer}>
-                            <MaterialIcons name="sports-basketball" size={60} color={COLORS.primary} />
+                            {provider?.logo ? (
+                                <Image
+                                    source={{ uri: provider.logo }}
+                                    style={{ width: 96, height: 96, borderRadius: 48 }}
+                                    contentFit="cover"
+                                />
+                            ) : (
+                                <MaterialIcons name="sports-basketball" size={60} color={brandColor} />
+                            )}
                         </View>
-                        <Text style={styles.appName}>Ground Token</Text>
-                        <Text style={styles.version}>Version 1.0.0</Text>
+                        <Text style={styles.appName}>{brandName}</Text>
+                        <Text style={styles.version}>
+                            {provider?.description || 'Version 2.0.0'}
+                        </Text>
+                        {provider?.openingHours ? (
+                            <Text style={[styles.version, { marginTop: 6 }]}>
+                                Hours: {provider.openingHours}
+                            </Text>
+                        ) : null}
                     </View>
 
                     {/* Features Section */}
                     <View style={styles.section}>
                         {/* <Text style={styles.sectionTitle}>Features</Text> */}
                         <View style={styles.featureItem}>
-                            <MaterialIcons name="check-circle" size={20} color={COLORS.primary} />
+                            <MaterialIcons name="check-circle" size={20} color={brandColor} />
                             <Text style={styles.featureText}>Activity catalog and booking</Text>
                         </View>
                         <View style={styles.featureItem}>
-                            <MaterialIcons name="check-circle" size={20} color={COLORS.primary} />
+                            <MaterialIcons name="check-circle" size={20} color={brandColor} />
                             <Text style={styles.featureText}>Food ordering system</Text>
                         </View>
                         <View style={styles.featureItem}>
-                            <MaterialIcons name="check-circle" size={20} color={COLORS.primary} />
+                            <MaterialIcons name="check-circle" size={20} color={brandColor} />
                             <Text style={styles.featureText}>Location services</Text>
                         </View>
                         <View style={styles.featureItem}>
-                            <MaterialIcons name="check-circle" size={20} color={COLORS.primary} />
+                            <MaterialIcons name="check-circle" size={20} color={brandColor} />
                             <Text style={styles.featureText}>Token management</Text>
                         </View>
                         <View style={styles.featureItem}>
-                            <MaterialIcons name="check-circle" size={20} color={COLORS.primary} />
+                            <MaterialIcons name="check-circle" size={20} color={brandColor} />
                             <Text style={styles.featureText}>Staff dashboard and controls</Text>
                         </View>
                     </View>
@@ -51,7 +71,9 @@ export const AboutSheet = forwardRef<any, any>((props, ref) => {
 
                     {/* Copyright */}
                     <View style={styles.footer}>
-                        <Text style={styles.footerText}>support@extend.energy/electronics</Text>
+                        <Text style={styles.footerText}>
+                            {provider?.email || 'support@extend.energy/electronics'}
+                        </Text>
                     </View>
                 </BottomSheetScrollView>
             </SafeAreaView>

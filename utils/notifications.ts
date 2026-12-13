@@ -1,16 +1,22 @@
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 // Configure how notifications behave when app is in foreground
-Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldPlaySound: true,
-        shouldSetBadge: true,
-        shouldShowBanner: true,
-        shouldShowList: true,
-    }),
-});
+try {
+    Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+            shouldShowAlert: true,
+            shouldPlaySound: true,
+            shouldSetBadge: true,
+            shouldShowBanner: true,
+            shouldShowList: true,
+        }),
+    });
+} catch (error) {
+    // Expo Go can lack the native handler module; local notifications still work.
+    console.warn('[Notifications] Could not set foreground handler:', error);
+}
 
 /**
  * Request notification permissions from the user
@@ -55,7 +61,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
 export async function createNotificationChannel(
     channelId: string,
     channelName: string,
-    importance: Notifications.AndroidImportance = Notifications.AndroidImportance.DEFAULT
+    importance: AndroidImportance = AndroidImportance.DEFAULT
 ): Promise<boolean> {
     if (Platform.OS !== 'android') {
         return true;
@@ -231,8 +237,8 @@ async function runInitializeNotifications(): Promise<void> {
 
     // Best-effort; a failure here must not stop the app from starting.
     await Promise.all([
-        createNotificationChannel('timer-alerts', 'Timer Alerts', Notifications.AndroidImportance.HIGH),
-        createNotificationChannel('queue-alerts', 'Queue Alerts', Notifications.AndroidImportance.DEFAULT),
+        createNotificationChannel('timer-alerts', 'Timer Alerts', AndroidImportance.HIGH),
+        createNotificationChannel('queue-alerts', 'Queue Alerts', AndroidImportance.DEFAULT),
     ]);
 
     console.log('Notification system initialized');

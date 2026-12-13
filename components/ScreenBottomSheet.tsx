@@ -1,4 +1,4 @@
-import React, { useCallback, forwardRef } from 'react';
+import React, { useCallback, forwardRef, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import {
     BottomSheetModal,
@@ -32,18 +32,32 @@ export const ScreenBottomSheet = forwardRef<BottomSheetModal, ScreenBottomSheetP
             []
         );
 
+        // Callers commonly pass an inline array (e.g. snapPoints={['90%']}).
+        // Feeding a new array identity to the modal on every render makes it
+        // recompute detents while the user is typing. Keep the previous array
+        // whenever the values are unchanged.
+        const snapPointsRef = useRef(snapPoints);
+        if (
+            snapPointsRef.current.length !== snapPoints.length ||
+            snapPointsRef.current.some((point, index) => point !== snapPoints[index])
+        ) {
+            snapPointsRef.current = snapPoints;
+        }
+
         return (
             <BottomSheetModal
                 ref={ref}
-                snapPoints={snapPoints}
+                snapPoints={snapPointsRef.current}
                 enableDynamicSizing={false}
                 enablePanDownToClose
                 backdropComponent={renderBackdrop}
                 keyboardBehavior="interactive"
                 keyboardBlurBehavior="restore"
-                // Resize the sheet instead of overlaying it, so a software
-                // keyboard on a short screen does not permanently cover inputs.
-                android_keyboardInputMode="adjustResize"
+                // Keep Android on adjustPan and let the sheet offset itself for
+                // the keyboard. adjustResize resizes the whole window on focus,
+                // which can make the keyboard open and close in a loop on some
+                // devices (especially for inputs near the bottom of the sheet).
+                android_keyboardInputMode="adjustPan"
                 onDismiss={onDismiss}
             >
                 {scrollable ? (

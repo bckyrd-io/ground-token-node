@@ -6,7 +6,7 @@ import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { useStore } from '../store';
+import { useStore, authHeaders } from '../store';
 import { AddActivitySheet } from '@/components/screens/AddActivitySheet';
 import { ActivityCapacitySheet } from '@/components/screens/ActivityCapacitySheet';
 import { showToast } from '@/app/toast';
@@ -20,7 +20,8 @@ type SelectedActivity = {
 export default function ManageActivitiesScreen() {
     const addActivityRef = useRef<BottomSheetModal>(null);
     const capacitySheetRef = useRef<BottomSheetModal>(null);
-    const { adminActivities, fetchAdminActivities } = useStore();
+    const { adminActivities, fetchAdminActivities, provider } = useStore();
+    const brandColor = provider?.primaryColor || COLORS.primary;
     const [selectedActivity, setSelectedActivity] = useState<SelectedActivity | null>(null);
 
     useFocusEffect(
@@ -50,6 +51,7 @@ export default function ManageActivitiesScreen() {
                             const serverIp = API_URL;
                             const response = await fetch(`${serverIp}/api/activities/${activityId}`, {
                                 method: 'DELETE',
+                                headers: authHeaders(),
                             });
                             const data = await response.json();
 
@@ -76,9 +78,9 @@ export default function ManageActivitiesScreen() {
  
 
             {/* Add Button */}
-            <TouchableOpacity style={styles.addButton} activeOpacity={0.7} onPress={() => addActivityRef.current?.present()}>
-                <MaterialIcons name="add" size={20} color={COLORS.primary} />
-                <Text style={styles.addButtonText}>Add New Activity</Text>
+            <TouchableOpacity style={[styles.addButton, { borderColor: brandColor }]} activeOpacity={0.7} onPress={() => addActivityRef.current?.present()}>
+                <MaterialIcons name="add" size={20} color={brandColor} />
+                <Text style={[styles.addButtonText, { color: brandColor }]}>Add New Activity</Text>
             </TouchableOpacity>
 
             {/* Activity List */}

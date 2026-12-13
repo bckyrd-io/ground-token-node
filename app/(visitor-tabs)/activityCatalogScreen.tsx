@@ -8,7 +8,8 @@ import { ActivityDetailSheet } from '@/components/screens/ActivityDetailSheet';
 import { ConfirmPaymentSheet } from '@/components/screens/ConfirmPaymentSheet';
 
 export default function ActivityCatalogScreen() {
-    const { activities, fetchActivities } = useStore();
+    const { activities, fetchActivities, provider } = useStore();
+    const brandColor = provider?.primaryColor || COLORS.primary;
     const activityDetailRef = useRef<BottomSheetModal>(null);
     const confirmPaymentRef = useRef<BottomSheetModal>(null);
     const [selectedActivityId, setSelectedActivityId] = useState<string>('');
@@ -47,19 +48,19 @@ export default function ActivityCatalogScreen() {
                     <View style={styles.cardContent}>
                         <View style={styles.titleRow}>
                             <Text style={styles.cardTitle}>{activity.name}</Text>
-                            <View style={styles.priceChip}>
+                            <View style={[styles.priceChip, { backgroundColor: brandColor }]}>
                                 <Text style={styles.priceText}>{activity.price}</Text>
                             </View>
                         </View>
                         <Text style={styles.cardDescription}>{activity.description}</Text>
                         <TouchableOpacity
-                            style={styles.bookButton}
+                            style={[styles.bookButton, { borderColor: brandColor }]}
                             onPress={() => {
                                 setSelectedActivityId(String(activity.id));
                                 confirmPaymentRef.current?.present();
                             }}
                         >
-                            <Text style={styles.bookButtonText}>Book Access</Text>
+                            <Text style={[styles.bookButtonText, { color: brandColor }]}>Book Access</Text>
                         </TouchableOpacity>
                     </View>
                 </TouchableOpacity>

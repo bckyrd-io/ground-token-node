@@ -34,8 +34,8 @@ interface Playground {
     image: string | null;
 }
 
-const statusColor = (status: Playground['status']) =>
-    status === 'Occupied' ? COLORS.error : COLORS.primary;
+const statusColor = (status: Playground['status'], brandColor: string) =>
+    status === 'Occupied' ? COLORS.error : brandColor;
 
 // Region that frames every marker, with a zoom floor so a single marker does not
 // zoom in absurdly far.
@@ -58,11 +58,12 @@ const regionForMarkers = (items: Playground[]): typeof FALLBACK_REGION => {
 };
 
 export default function LocateScreen() {
-    const { serverIp } = useStore();
+    const { locations, fetchLocations, provider } = useStore();
+    const brandColor = provider?.primaryColor || COLORS.primary;
     const [searchQuery, setSearchQuery] = useState('');
-    const [playgrounds, setPlaygrounds] = useState<Playground[]>([]);
+    const playgrounds = locations;
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(locations.length === 0);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [hint, setHint] = useState<string | null>(null);
     const [mapLoadFailed, setMapLoadFailed] = useState(false);
@@ -76,60 +77,20 @@ export default function LocateScreen() {
 
     const loadLocations = useCallback(async () => {
         try {
+            await fetchLocations();
             setLoadError(null);
-            const response = await fetch(`${serverIp}/api/locations`);
-
-            if (!response.ok) {
-                throw new Error(`Server responded ${response.status}`);
-            }
-
-            const data = await response.json();
-
-            // Skip entries without usable coordinates, otherwise the map fit maths
-            // breaks and a marker is dropped at (0, 0) in the Gulf of Guinea.
-            const mapped: Playground[] = data
-                .filter((location: any) =>
-                    location.latitude !== null &&
-                    location.longitude !== null &&
-                    Number.isFinite(Number(location.latitude)) &&
-                    Number.isFinite(Number(location.longitude))
-                )
-                .map((location: any) => {
-                    // The API returns a relative path such as "/uploads/x.jpg";
-                    // Image needs an absolute URL or it renders nothing.
-                    const image = location.image
-                        ? location.image.startsWith('http')
-                            ? location.image
-                            : `${serverIp}${location.image}`
-                        : null;
-
-                    const capacity = Number(location.capacity) || 0;
-                    const currentOccupancy = Number(location.currentOccupancy) || 0;
-
-                    return {
-                        id: String(location.id),
-                        name: location.name,
-                        latitude: Number(location.latitude),
-                        longitude: Number(location.longitude),
-                        status: location.status === 'Occupied' ? 'Occupied' : 'Available',
-                        capacity,
-                        spotsFree: Math.max(capacity - currentOccupancy, 0),
-                        image,
-                    };
-                });
-
-            setPlaygrounds(mapped);
         } catch (error) {
-            setLoadError(
-                error instanceof Error ? error.message : 'Failed to load locations'
-            );
+            if (useStore.getState().locations.length === 0) {
+                setLoadError(error instanceof Error ? error.message : 'Failed to load locations');
+            }
         } finally {
             setLoading(false);
         }
-    }, [serverIp]);
+    }, [fetchLocations]);
 
     useEffect(() => {
-        loadLocations();
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        void loadLocations();
     }, [loadLocations]);
 
     const initialRegion = useMemo(() => regionForMarkers(playgrounds), [playgrounds]);
@@ -150,11 +111,11 @@ export default function LocateScreen() {
                 latitude: p.latitude,
                 longitude: p.longitude,
                 title: p.name,
-                statusColor: statusColor(p.status),
+                statusColor: statusColor(p.status, brandColor),
                 selected: p.id === selectedId,
                 imageUrl: p.image,
             })),
-        [playgrounds, selectedId]
+        [playgrounds, selectedId, brandColor]
     );
 
     const showHint = useCallback((text: string) => {
@@ -298,7 +259,7 @@ export default function LocateScreen() {
             {/* Loading / error / empty */}
             {loading && (
                 <View style={styles.overlay}>
-                    <ActivityIndicator size="large" color={COLORS.primary} />
+                    <ActivityIndicator size="large" color={brandColor} />
                     <Text style={styles.overlayText}>Loading play areas...</Text>
                 </View>
             )}
@@ -308,7 +269,7 @@ export default function LocateScreen() {
                     <MaterialIcons name="wifi-off" size={36} color={COLORS.slate400} />
                     <Text style={styles.overlayText}>Could not load play areas</Text>
                     <Text style={styles.overlaySubText}>{loadError}</Text>
-                    <TouchableOpacity style={styles.retryButton} onPress={loadLocations}>
+                    <TouchableOpacity style={[styles.retryButton, { backgroundColor: brandColor }]} onPress={loadLocations}>
                         <Text style={styles.retryButtonText}>Retry</Text>
                     </TouchableOpacity>
                 </View>

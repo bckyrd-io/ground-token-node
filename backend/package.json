@@ -11,6 +11,8 @@
     "db:setup": "node setup_local_db.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:reset": "node scripts/migrate.mjs --drop",
+    "db:hash-passwords": "node scripts/migrate.mjs --hash-passwords",
+    "db:create-key": "node scripts/migrate.mjs --create-key",
     "db:configure-online": "node scripts/configure-online.mjs",
     "deploy:verify": "node scripts/verify-deploy.mjs",
     "test": "echo \"Error: no test specified\" && exit 1"
@@ -23,8 +25,10 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^1.4.11",
     "@types/node": "^25.5.0",
     "@types/pg": "^8.20.0",
@@ -32,9 +36,11 @@
     "typescript": "^6.0.2"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.0",
     "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
     "multer": "^1.4.5-lts.1",
     "pg": "^8.20.0"
   }

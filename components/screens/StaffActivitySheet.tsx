@@ -2,6 +2,7 @@ import { showToast } from '@/app/toast';
 import { ScreenBottomSheet } from '@/components/ScreenBottomSheet';
 import { COLORS, FORM_INPUT_TOKENS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
+import { authHeaders } from '@/app/store';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { forwardRef, useEffect, useMemo, useState } from 'react';
@@ -57,8 +58,8 @@ export const StaffActivitySheet = forwardRef<any, StaffActivitySheetProps>(({ se
 
             try {
                 const [activitiesResponse, assignmentResponse] = await Promise.all([
-                    fetch(`${serverIp}/api/activities`),
-                    fetch(`${serverIp}/api/staff/${selectedStaff.id}/activity`),
+                    fetch(`${serverIp}/api/activities`, { headers: authHeaders() }),
+                    fetch(`${serverIp}/api/staff/${selectedStaff.id}/activity`, { headers: authHeaders() }),
                 ]);
 
                 if (activitiesResponse.ok) {
@@ -108,6 +109,7 @@ export const StaffActivitySheet = forwardRef<any, StaffActivitySheetProps>(({ se
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...authHeaders(),
                 },
                 body: JSON.stringify({ activityId: selectedActivityId }),
             });

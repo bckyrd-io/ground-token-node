@@ -1,12 +1,13 @@
 import { COLORS } from '@/constants/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Tabs, useRouter } from 'expo-router';
-import React, { useState, useRef, useMemo, useCallback } from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useRef, useMemo, useCallback } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BottomSheetModal, BottomSheetBackdrop, BottomSheetView } from '@gorhom/bottom-sheet';
 import { useStore } from '../store';
 import { AccountSheet } from '@/components/screens/AccountSheet';
 import { AboutSheet } from '@/components/screens/AboutSheet';
+import { SyncStatusBanner } from '@/components/SyncStatusBanner';
 
 interface MenuModalProps {
     visible: boolean;
@@ -15,37 +16,6 @@ interface MenuModalProps {
     onAccount: () => void;
     onAbout: () => void;
 }
-
-// Confirm logout modal component
-interface ConfirmLogoutModalProps {
-    visible: boolean;
-    onCancel: () => void;
-    onConfirm: () => void;
-}
-
-const ConfirmLogoutModal: React.FC<ConfirmLogoutModalProps> = ({ visible, onCancel, onConfirm }) => (
-    <Modal
-        transparent
-        visible={visible}
-        animationType="fade"
-        onRequestClose={onCancel}
-    >
-        <View style={styles.modalOverlay}>
-            <View style={styles.confirmContainer}>
-                <Text style={styles.confirmTitle}>Logout</Text>
-                <Text style={styles.confirmMessage}>Are you sure you want to logout?</Text>
-                <View style={styles.confirmButtons}>
-                    <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
-                        <Text style={styles.cancelButtonText}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.logoutButton} onPress={onConfirm}>
-                        <Text style={styles.logoutButtonText}>Logout</Text>
-                    </TouchableOpacity>
-                </View>
-            </View>
-        </View>
-    </Modal>
-);
 
 // Simple menu component (now rendered as a bottom sheet modal)
 const MenuComponent = React.forwardRef<BottomSheetModal, Omit<MenuModalProps, 'visible'>>(({ onClose, onLogout, onAccount, onAbout }, ref) => {
@@ -98,8 +68,10 @@ export default function AdminTabsLayout() {
     const bottomSheetModalRef = useRef<BottomSheetModal>(null);
     const accountSheetRef = useRef<BottomSheetModal>(null);
     const aboutSheetRef = useRef<BottomSheetModal>(null);
-    const [showConfirmModal, setShowConfirmModal] = useState(false);
     const logout = useStore((state) => state.logout);
+    const provider = useStore((state) => state.provider);
+    const brandColor = provider?.primaryColor || COLORS.primary;
+    const brandTitle = provider?.name || 'Ground Token';
 
     const handleAccountPress = () => {
         bottomSheetModalRef.current?.dismiss();
@@ -113,24 +85,16 @@ export default function AdminTabsLayout() {
 
     const handleLogoutPress = () => {
         bottomSheetModalRef.current?.dismiss();
-        setShowConfirmModal(true);
-    };
-
-    const handleConfirmLogout = () => {
-        setShowConfirmModal(false);
         logout();
         router.replace('/');
     };
 
-    const handleCancelLogout = () => {
-        setShowConfirmModal(false);
-    };
-
     return (
         <>
+            <SyncStatusBanner />
             <Tabs
                 screenOptions={{
-                    headerStyle: { backgroundColor: '#00c951' },
+                    headerStyle: { backgroundColor: brandColor },
                     headerTintColor: '#fff',
                     headerTitleStyle: { fontWeight: '700', fontSize: 20 },
                     headerTitleAlign: 'left',
@@ -143,7 +107,7 @@ export default function AdminTabsLayout() {
                             <MaterialIcons name='more-vert' size={24} color="white" />
                         </TouchableOpacity>
                     ),
-                    tabBarActiveTintColor: '#00c951',
+                    tabBarActiveTintColor: brandColor,
                     tabBarInactiveTintColor: '#94a3b8',
                     tabBarStyle: {
                         backgroundColor: '#ffffff',
@@ -162,10 +126,10 @@ export default function AdminTabsLayout() {
                 <Tabs.Screen
                     name="adminDashboardScreen"
                     options={{
-                        title: 'Ground Token ',
+                        title: brandTitle,
                         tabBarLabel: 'Dashboard',
                         tabBarIcon: ({ color, size }) => (
-                            <MaterialIcons name="dashboard" size={size} color={color} />
+                            <MaterialIcons name="dashboard" size={size} color={typeof color === 'string' ? color : undefined} />
                         ),
                     }}
                 />
@@ -173,20 +137,20 @@ export default function AdminTabsLayout() {
                 {/* <Tabs.Screen
                     name="capacityControlScreen"
                     options={{
-                        title: 'Ground Token ',
+                        title: brandTitle,
                         tabBarLabel: 'Capacity',
                         tabBarIcon: ({ color, size }) => (
-                            <MaterialIcons name="analytics" size={size} color={color} />
+                            <MaterialIcons name="analytics" size={size} color={typeof color === 'string' ? color : undefined} />
                         ),
                     }}
                 /> */}
                 <Tabs.Screen
                     name="staffScannerScreen"
                     options={{
-                        title: 'Ground Token ',
+                        title: brandTitle,
                         tabBarLabel: 'Scanner',
                         tabBarIcon: ({ color, size }) => (
-                            <MaterialIcons name="camera" size={size} color={color} />
+                            <MaterialIcons name="camera" size={size} color={typeof color === 'string' ? color : undefined} />
                         ),
                     }}
                 />
@@ -194,20 +158,20 @@ export default function AdminTabsLayout() {
                 <Tabs.Screen
                     name="manageActivitiesScreen"
                     options={{
-                        title: 'Ground Token ',
+                        title: brandTitle,
                         tabBarLabel: 'Activities',
                         tabBarIcon: ({ color, size }) => (
-                            <MaterialIcons name="event" size={size} color={color} />
+                            <MaterialIcons name="event" size={size} color={typeof color === 'string' ? color : undefined} />
                         ),
                     }}
                 />
                 <Tabs.Screen
                     name="staffManagementScreen"
                     options={{
-                        title: 'Ground Token ',
+                        title: brandTitle,
                         tabBarLabel: 'Staff',
                         tabBarIcon: ({ color, size }) => (
-                            <MaterialIcons name="people" size={size} color={color} />
+                            <MaterialIcons name="people" size={size} color={typeof color === 'string' ? color : undefined} />
                         ),
                     }}
                 />
@@ -221,22 +185,11 @@ export default function AdminTabsLayout() {
             />
             <AccountSheet ref={accountSheetRef} />
             <AboutSheet ref={aboutSheetRef} />
-            <ConfirmLogoutModal
-                visible={showConfirmModal}
-                onCancel={handleCancelLogout}
-                onConfirm={handleConfirmLogout}
-            />
         </>
     );
 }
 
 const styles = StyleSheet.create({
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
     menuContainerBottomSheet: {
         paddingBottom: 24,
     },
@@ -282,56 +235,5 @@ const styles = StyleSheet.create({
     },
     logoutText: {
         color: COLORS.red600,
-    },
-    confirmContainer: {
-        backgroundColor: 'white',
-        borderRadius: 16,
-        padding: 24,
-        width: 300,
-        alignItems: 'center',
-        boxShadow: '0 4px 8px rgba(0,0,0,0.3)',
-    },
-    confirmTitle: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#1f2937',
-        marginBottom: 12,
-    },
-    confirmMessage: {
-        fontSize: 16,
-        color: '#6b7280',
-        textAlign: 'center',
-        marginBottom: 24,
-    },
-    confirmButtons: {
-        flexDirection: 'row',
-        gap: 12,
-        width: '100%',
-    },
-    cancelButton: {
-        flex: 1,
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        borderRadius: 8,
-        backgroundColor: '#f3f4f6',
-        alignItems: 'center',
-    },
-    cancelButtonText: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#4b5563',
-    },
-    logoutButton: {
-        flex: 1,
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        borderRadius: 8,
-        backgroundColor: '#dc2626',
-        alignItems: 'center',
-    },
-    logoutButtonText: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: 'white',
     },
 });

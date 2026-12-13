@@ -1,6 +1,10 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView as NativeWebView, type WebViewMessageEvent } from 'react-native-webview';
+
+// react-native-webview@14.0.1 declares `WebView<P = undefined>`, which collapses
+// its props to `never` under TypeScript 6. Keep runtime behavior and loosen typing.
+const WebView = NativeWebView as unknown as React.ComponentType<any>;
 
 export interface LeafletMarker {
     id: string;
@@ -61,9 +65,6 @@ type OutgoingMessage =
           latitudeDelta: number;
           longitudeDelta: number;
       };
-
-type WebViewMessageHandler = NonNullable<React.ComponentProps<typeof WebView>['onMessage']>;
-type WebViewMessageEvent = Parameters<WebViewMessageHandler>[0];
 
 const DEFAULT_PADDING: MapPadding = { top: 60, right: 60, bottom: 60, left: 60 };
 
@@ -275,7 +276,7 @@ export const LeafletMap = forwardRef<LeafletMapHandle, LeafletMapProps>(function
     { style, markers, initialRegion, fitPadding, onMarkerPress, onMapPress, onLoadError },
     ref
 ) {
-    const webViewRef = useRef<WebView>(null);
+    const webViewRef = useRef<any>(null);
     const readyRef = useRef(false);
     const queueRef = useRef<string[]>([]);
     const paddingRef = useRef<MapPadding>(fitPadding ?? DEFAULT_PADDING);

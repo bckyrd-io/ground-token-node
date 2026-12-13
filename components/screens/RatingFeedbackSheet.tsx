@@ -1,10 +1,11 @@
 import { COLORS, FORM_INPUT_TOKENS } from '@/constants/theme';
 import { API_URL } from '@/constants/config';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { MaterialIcons } from '@expo/vector-icons';
 import React, { useEffect, useState, forwardRef } from 'react';
-import { Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useStore } from '@/app/store';
+import { useStore, authHeaders } from '@/app/store';
 import { showToast } from '@/app/toast';
 // eslint-disable-next-line import/no-named-as-default
 import ScreenBottomSheet from '@/components/ScreenBottomSheet';
@@ -42,6 +43,7 @@ export const RatingFeedbackSheet = forwardRef<any, { activityId?: string }>((pro
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    ...authHeaders(),
                 },
                 body: JSON.stringify({
                     userId,
@@ -112,7 +114,7 @@ export const RatingFeedbackSheet = forwardRef<any, { activityId?: string }>((pro
 
                     {/* Comment */}
                     <View style={styles.commentSection}>
-                        <TextInput
+                        <BottomSheetTextInput
                             style={styles.textArea}
                             multiline
                             placeholder="Tell us about your visit, what did kids love most?"

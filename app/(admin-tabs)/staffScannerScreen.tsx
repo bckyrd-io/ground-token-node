@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Button, StyleSheet, Text, View } from 'react-native';
-import { useStore } from '../store';
+import { useStore, authHeaders } from '../store';
 
 const COLORS = {
     primary: '#2E7D32',
@@ -38,7 +38,7 @@ export default function StaffScannerScreen() {
 
         try {
             // Validate token against backend
-            const response = await fetch(`${serverIp}/api/tokens/validate/${tokenCode}`);
+            const response = await fetch(`${serverIp}/api/tokens/validate/${tokenCode}`, { headers: authHeaders() });
             const result = await response.json();
 
             if (!response.ok) {
