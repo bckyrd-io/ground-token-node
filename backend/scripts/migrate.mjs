@@ -221,6 +221,7 @@ async function main() {
     }
 
     await applySql('schema', 'schema.sql');
+    await applySql('security', 'security.sql');
 
     if (has('schema-only')) {
         console.log('- Data: skipped (--schema-only)');

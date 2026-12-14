@@ -68,9 +68,11 @@ free tier cold-starts slowly.
 
 | Variable | Notes |
 | --- | --- |
-| `DB_HOST` `DB_PORT` `DB_USER` `DB_PASSWORD` `DB_NAME` | connection details |
-| `DB_SSL` | `true` for managed Postgres — Render requires it, local does not |
+| `DATABASE_URL` | full `postgres://` URL; wins over the `DB_*` values below |
+| `DB_HOST` `DB_PORT` `DB_USER` `DB_PASSWORD` `DB_NAME` | connection details (local fallback) |
+| `DB_SSL` | `true` for managed Postgres — Supabase requires it, local does not |
 | `DB_CONNECT_ATTEMPTS` | retry budget for the first connection (default 10) |
+| `JWT_SECRET` | required in production; the server refuses to boot without it |
 | `UPLOAD_DIR` | where images are written (default `./uploads`) |
 | `PORT` `HOST` | Render injects these |
 | `PAYCHANGU_SECRET_KEY` `WEBHOOK_SECRET` | set in the Render dashboard, not in git |
@@ -86,6 +88,14 @@ npm run db:migrate    # schema + data into an empty database
 npm run db:reset      # DROP everything first, then rebuild
 npm run db:migrate -- --schema-only
 ```
+
+`backend/security.sql` is applied right after the schema. Supabase grants its
+public `anon` / `authenticated` roles full access to every table in `public`,
+and PostgREST serves those tables over HTTPS to anyone holding the publishable
+key. `security.sql` enables row level security (no policies = deny) and revokes
+those grants. The API is unaffected because it connects as the table owner,
+which bypasses RLS. Re-run `npm run db:migrate` or apply the file by hand after
+creating tables outside these scripts.
 
 `schema.sql` uses plain `CREATE TABLE`, so it is deliberately **not**
 idempotent — re-running over a populated database stops and tells you to use
